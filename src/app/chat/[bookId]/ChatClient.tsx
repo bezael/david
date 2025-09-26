@@ -1,28 +1,41 @@
 'use client';
 
-import { ChatContainer } from '@/components/Chat/ChatContainer';
+import { getLLM } from '@/lib/ai/llm';
 import { Book, ChatMessage } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import { useChatStore } from '@/store/chat.store';
+import { Bot, Sparkles } from 'lucide-react';
+import { useEffect } from 'react';
+import { ChatComposer } from './ChatComposer';
+import { ChatHistory } from './ChatHistory';
 
 interface ChatClientProps {
   book: Book;
 }
 
 export function ChatClient({ book }: ChatClientProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const { 
+    getMessages, 
+    addMessage, 
+    setLoading, 
+    isLoading 
+  } = useChatStore();
+
+  const messages = getMessages(book.id);
+  const loading = isLoading(book.id);
 
   useEffect(() => {
-    // Add welcome message
-    const welcomeMessage: ChatMessage = {
-      id: 'welcome',
-      role: 'author',
-      content: `Hello! I'm ${book.author}, and I'm here to discuss "${book.title}" with you. I can help you understand the key concepts, provide practical applications, and answer any questions you might have about the book. What would you like to know?`,
-      createdAt: new Date().toISOString(),
-    };
+    // Add welcome message if no messages exist
+    if (messages.length === 0) {
+      const welcomeMessage: ChatMessage = {
+        id: 'welcome',
+        role: 'author',
+        content: `Hello! I'm ${book.author}, and I'm here to discuss "${book.title}" with you. I can help you understand the key concepts, provide practical applications, and answer any questions you might have about the book. What would you like to know?`,
+        createdAt: new Date().toISOString(),
+      };
 
-    setMessages([welcomeMessage]);
-  }, [book]);
+      addMessage(book.id, welcomeMessage);
+    }
+  }, [book.id, book.author, book.title, messages.length, addMessage]);
 
   const handleSendMessage = async (content: string) => {
     // Add user message
@@ -33,41 +46,68 @@ export function ChatClient({ book }: ChatClientProps) {
       createdAt: new Date().toISOString(),
     };
 
-    setMessages(prev => [...prev, userMessage]);
-    setIsLoading(true);
+    addMessage(book.id, userMessage);
+    setLoading(book.id, true);
 
-    // Simulate AI response
-    setTimeout(() => {
-      const responses = [
-        "That's a great question! In my book, I emphasize the importance of this concept because...",
-        "I'm glad you asked about that. This is one of the most frequently misunderstood aspects of the topic. Let me explain...",
-        "Excellent point! This relates to what I discuss in chapter 3, where I talk about...",
-        "I appreciate you bringing this up. This is something I've learned through my own experience, and here's what I've found...",
-        "That's a common concern, and I address this in the book by suggesting...",
-        "This is exactly the kind of practical application I had in mind when writing this book. Here's how you can...",
-      ];
-
-      const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+    try {
+      // Get AI response
+      const llm = getLLM();
+      const authorMessage = await llm.chatAsAuthor(book, [...messages, userMessage]);
       
-      const authorMessage: ChatMessage = {
-        id: `author-${Date.now()}`,
+      addMessage(book.id, authorMessage);
+    } catch (error) {
+      console.error('Error getting AI response:', error);
+      
+      // Add error message
+      const errorMessage: ChatMessage = {
+        id: `error-${Date.now()}`,
         role: 'author',
-        content: `${randomResponse}\n\nBased on the principles in "${book.title}", I'd recommend focusing on the practical applications. Would you like me to elaborate on any specific aspect?`,
+        content: "I apologize, but I'm having trouble responding right now. Please try again in a moment.",
         createdAt: new Date().toISOString(),
       };
-
-      setMessages(prev => [...prev, authorMessage]);
-      setIsLoading(false);
-    }, 1500);
+      
+      addMessage(book.id, errorMessage);
+    } finally {
+      setLoading(book.id, false);
+    }
   };
 
   return (
-    <ChatContainer
-      messages={messages}
-      onSendMessage={handleSendMessage}
-      isLoading={isLoading}
-      bookTitle={book.title}
-      authorName={book.author}
-    />
+    <div className="flex flex-col h-full">
+      {/* Chat Header */}
+      <div className="border-b p-4 bg-muted/50">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-primary/10 rounded-full">
+            <Bot className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h3 className="font-semibold">Chat with {book.author}</h3>
+            <p className="text-sm text-muted-foreground">About "{book.title}"</p>
+          </div>
+          <div className="ml-auto">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Sparkles className="h-3 w-3" />
+              AI-powered
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Messages Area */}
+      <ChatHistory 
+        messages={messages}
+        isLoading={loading}
+        bookTitle={book.title}
+        authorName={book.author}
+      />
+
+      {/* Input Area */}
+      <ChatComposer
+        onSendMessage={handleSendMessage}
+        isLoading={loading}
+        bookTitle={book.title}
+        authorName={book.author}
+      />
+    </div>
   );
 }

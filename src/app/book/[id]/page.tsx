@@ -8,6 +8,7 @@ import { ArrowLeft, Calendar, MessageCircle, User } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { SummaryPanel } from './SummaryPanel';
 
 interface BookPageProps {
   params: Promise<{
@@ -105,33 +106,7 @@ export default async function BookPage({ params }: BookPageProps) {
         </TabsContent>
 
         <TabsContent value="summary" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>AI-Generated Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="p-4 bg-muted rounded-lg">
-                  <p className="text-sm text-muted-foreground mb-2">
-                    🤖 AI Summary coming soon...
-                  </p>
-                  <p className="text-sm">
-                    This feature will provide an intelligent summary of the book's key concepts, 
-                    main takeaways, and practical applications using advanced AI technology.
-                  </p>
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  <p>Key topics that will be covered:</p>
-                  <ul className="list-disc list-inside mt-2 space-y-1">
-                    <li>Main themes and concepts</li>
-                    <li>Practical applications</li>
-                    <li>Key takeaways and insights</li>
-                    <li>Target audience and use cases</li>
-                  </ul>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <SummaryPanel book={book} />
         </TabsContent>
 
         <TabsContent value="author" className="mt-6">
